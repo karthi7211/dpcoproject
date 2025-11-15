@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Logic Gate Simulator — Full Project</title>
+  <style>
+    :root{
+      --bg:#0c0f1a; --panel: rgba(255,255,255,0.06);
+      --accent: #00ffd0; --muted: rgba(255,255,255,0.6);
+    }
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Arial;background:linear-gradient(180deg,#071021 0%, #0c0f1a 100%);color:#fff;overflow:hidden;}
+    /* container */
+    .app{display:flex;min-height:100%;align-items:flex-start;justify-content:center;padding:30px;overflow-y:auto;}
+    .card{width:1100px;border-radius:16px;padding:18px;display:grid;grid-template-columns:340px 1fr 320px;gap:16px;background:linear-gradient(135deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));box-shadow:0 10px 40px rgba(0,0,0,0.6)}
+    .left,.center,.right{padding:14px;border-radius:12px;background:var(--panel)}
+    h1{margin:0 0 8px 0;font-size:20px}
+    small{color:var(--muted)}
+    select,input[type=checkbox]{margin-top:8px}
+    .switch{display:flex;align-items:center;gap:10px;margin-top:14px}
+    .led{width:44px;height:44px;border-radius:50%;background:#300;margin:12px auto;box-shadow:0 0 12px rgba(0,0,0,0.6);transition:all .18s}
+    .led.on{background:var(--accent);box-shadow:0 0 30px var(--accent)}
+    label.field{display:block;font-size:13px;color:var(--muted);margin-top:10px}
+    .truth{margin-top:12px;background:transparent;border-radius:8px;padding:8px}
+    table{width:100%;border-collapse:collapse;color:#fff}
+    th,td{padding:6px;border-bottom:1px dashed rgba(255,255,255,0.04);font-size:13px;text-align:center}
+    .controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    button.btn{background:#12202a;color:#fff;border:0;padding:8px 12px;border-radius:8px;cursor:pointer}
+    button.primary{background:var(--accent);color:#052118;font-weight:700}
+    /* splash */
+    #splash{position:fixed;inset:0;background:#020510;display:flex;align-items:center;justify-content:center;z-index:9999}
+    #splash .inner{max-width:720px;text-align:center;padding:28px;border-radius:12px}
+    #splash h2{margin:0 0 8px 0}
+    .gate-svg{width:100%;height:120px}
+    .gate-diagram{display:flex;gap:8px;align-items:center;justify-content:center}
+    .explain{font-size:13px;color:var(--muted);line-height:1.4}
+    .theme-switch{position:absolute;right:18px;top:18px}
+    .sidebar .section{margin-bottom:12px}
+    .codearea{background:rgba(0,0,0,0.25);padding:8px;border-radius:8px;font-family:monospace;font-size:13px}
+    .footer{display:flex;align-items:center;justify-content:space-between;margin-top:8px;color:var(--muted);font-size:12px}
+    /* small responsive adjustments */
+    @media (max-width:1150px){
+      .card{width:96%;grid-template-columns:1fr;max-width:1100px}
+      .right{order:3}
+    }
+  </style>
+</head>
+<body>
+  <!-- Splash (Visible at load) -->
+  <div id="splash" role="dialog" aria-modal="true">
+    <div class="inner">
+      <h2>Logic Gate Simulator</h2>
+      <p class="explain">Interactive simulator + explanation. Click to start the app. This demo includes gate diagrams, truth table, downloadable project package (index.html + report + slides), theme switcher and a short on-page project report.</p>
+      <div style="margin-top:18px">
+        <button id="openBtn" class="btn primary">Open Simulator</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div class="app" role="application" aria-label="Logic Gate Simulator" id="appRoot" style="display:none;">
+    <div class="card" id="appCard">
+
+      <!-- LEFT: Controls & explanation -->
+      <div class="left">
+        <h1>Logic Gate Simulator</h1>
+        <small>Option C — Advanced UI (for DPCO project)</small>
+
+        <label class="field">Choose gate</label>
+        <select id="gateSelect" onchange="onGateChange()">
+          <option>AND</option><option>OR</option><option>NOT</option><option>NAND</option>
+          <option>NOR</option><option>XOR</option><option>XNOR</option>
+        </select>
+
+        <div class="switch">
+          <div>
+            <label class="field">Input A</label>
+            <input id="A" type="checkbox"> <span style="font-size:13px;color:var(--muted)">Toggle A</span>
+          </div>
+          <div id="Bbox">
+            <label class="field">Input B</label>
+            <input id="B" type="checkbox"> <span style="font-size:13px;color:var(--muted)">Toggle B</span>
+          </div>
+        </div>
+
+        <div style="text-align:center;margin-top:8px">
+          <div id="outLed" class="led" aria-hidden="true"></div>
+          <div class="codearea" id="outText">Output: 0</div>
+        </div>
+
+        <div class="controls">
+          <button class="btn" id="autorunBtn">Auto-run sequence</button>
+          <button class="btn" id="resetBtn">Reset</button>
+          <button class="btn" id="explainBtn">Explain Gate</button>
+          <button class="btn primary" id="downloadBtn">Download Project (ZIP)</button>
+        </div>
+
+        <div class="footer">
+          <div>Prepared for: DPCO</div>
+          <div id="version">v1.0</div>
+        </div>
+      </div>
+
+      <!-- CENTER: Gate diagram + Truth table -->
+      <div class="center">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <h3 id="gateTitle">AND</h3>
+            <small id="gateDesc">Two-input AND gate</small>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <label style="font-size:13px;color:var(--muted)">Theme</label>
+            <select id="theme" onchange="applyTheme()"><option>Neon</option><option>Light</option></select>
+          </div>
+        </div>
+
+        <div style="margin-top:14px;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
+          <div style="flex:1;background:rgba(0,0,0,0.15);padding:12px;border-radius:12px">
+            <div class="gate-diagram" id="gateSVG">
+              <!-- dynamic SVG inserted here -->
+            </div>
+            <p class="explain" id="gateExplain">Gate explanation will show here. Click 'Explain Gate' for more.</p>
+          </div>
+
+          <div style="width:260px;min-width:220px">
+            <div class="truth">
+              <h4 style="margin:6px 0">Truth table</h4>
+              <div id="truthContainer"></div>
+            </div>
+
+            <div style="margin-top:12px;background:rgba(255,255,255,0.02);padding:8px;border-radius:8px">
+              <h4 style="margin:6px 0">On-page Project Report</h4>
+              <div style="font-size:13px;color:var(--muted);max-height:160px;overflow:auto;padding-right:6px" id="miniReport">
+                <!-- brief report content injected -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Explanations & slides preview -->
+      <div class="right sidebar">
+        <div class="section">
+          <h4>Gate quick facts</h4>
+          <div id="facts" style="font-size:13px;color:var(--muted)"></div>
+        </div>
+
+        <div class="section">
+          <h4>Slides preview</h4>
+          <div style="background:rgba(0,0,0,0.14);padding:8px;border-radius:8px">
+            <div style="font-size:13px;color:var(--muted)" id="slidesPreview">Slide 1: Title<br>Slide 2: Theory<br>Slide 3: Truth tables</div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h4>Files inside ZIP</h4>
+          <ul style="font-size:13px;color:var(--muted)">
+            <li>index.html (simulator)</li>
+            <li>report.md (project report)</li>
+            <li>slides.html (simple slides)</li>
+          </ul>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ---------- Core logic functions ---------- */
+function gateLogic(gate, A, B){
+  A = +A; B = +B;
+  switch(gate){
+    case 'AND': return A & B;
+    case 'OR': return A | B;
+    case 'NOT': return A ? 0 : 1;
+    case 'NAND': return (A & B) ? 0 : 1;
+    case 'NOR': return (A | B) ? 0 : 1;
+    case 'XOR': return A ^ B;
+    case 'XNOR': return (A ^ B) ? 0 : 1;
+  }
+}
+
+function calculate(){
+  const gate = document.getElementById('gateSelect').value;
+  const A = document.getElementById('A').checked ? 1 : 0;
+  let B = document.getElementById('B').checked ? 1 : 0;
+  if(gate === 'NOT') B = 0;
+  const res = gateLogic(gate, A, B);
+  document.getElementById('outLed').classList.toggle('on', res===1);
+  document.getElementById('outText').innerText = 'Output: ' + res;
+}
+
+/* ---------- Truth table and UI ---------- */
+function buildTruthTable(gate){
+  const el = document.getElementById('truthContainer');
+  el.innerHTML = '';
+  const table = document.createElement('table');
+  if(gate === 'NOT'){
+    const thead = '<tr><th>A</th><th>Output</th></tr>';
+    let body = '';
+    for(let A=0;A<=1;A++) body += `<tr><td>${A}</td><td>${gateLogic(gate,A,0)}</td></tr>`;
+    table.innerHTML = thead + body;
+  } else {
+    table.innerHTML = '<tr><th>A</th><th>B</th><th>Out</th></tr>';
+    for(let A=0;A<=1;A++) for(let B=0;B<=1;B++) table.innerHTML += `<tr><td>${A}</td><td>${B}</td><td>${gateLogic(gate,A,B)}</td></tr>`;
+  }
+  el.appendChild(table);
+}
+
+function onGateChange(){
+  const gate = document.getElementById('gateSelect').value;
+  document.getElementById('gateTitle').innerText = gate;
+  document.getElementById('gateDesc').innerText = gate + ' gate';
+  if(gate === 'NOT') document.getElementById('Bbox').style.display='none'; else document.getElementById('Bbox').style.display='block';
+  buildGateSVG(gate);
+  buildTruthTable(gate);
+  fillFacts(gate);
+  calculate();
+}
+
+/* ---------- SVG gate drawings ---------- */
+function buildGateSVG(gate){
+  const container = document.getElementById('gateSVG');
+  container.innerHTML = '';
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS,'svg');
+  svg.setAttribute('viewBox','0 0 220 80'); svg.classList.add('gate-svg');
+  const in1 = document.createElementNS(svgNS,'line'); in1.setAttribute('x1',10); in1.setAttribute('y1',20); in1.setAttribute('x2',60); in1.setAttribute('y2',20); in1.setAttribute('stroke','#9be'); in1.setAttribute('stroke-width',3);
+  const in2 = document.createElementNS(svgNS,'line'); in2.setAttribute('x1',10); in2.setAttribute('y1',60); in2.setAttribute('x2',60); in2.setAttribute('y2',60); in2.setAttribute('stroke','#9be'); in2.setAttribute('stroke-width',3);
+  svg.appendChild(in1); svg.appendChild(in2);
+
+  if(['AND','NAND'].includes(gate)){
+    const rect = document.createElementNS(svgNS,'path');
+    rect.setAttribute('d','M60 10 h40 a30 30 0 0 1 0 60 h-40 z');
+    rect.setAttribute('fill','rgba(255,255,255,0.04)');
+    rect.setAttribute('stroke','#7ff');
+    rect.setAttribute('stroke-width',2);
+    svg.appendChild(rect);
+  } else if(['OR','NOR'].includes(gate)){
+    const path = document.createElementNS(svgNS,'path');
+    path.setAttribute('d','M50 10 q30 20 0 60 q40 -10 70 0 q-20 -30 -70 -60 z');
+    path.setAttribute('fill','rgba(255,255,255,0.03)');
+    path.setAttribute('stroke','#7ff');
+    path.setAttribute('stroke-width',2);
+    svg.appendChild(path);
+  } else if(['XOR','XNOR'].includes(gate)){
+    const back = document.createElementNS(svgNS,'path');
+    back.setAttribute('d','M40 10 q30 20 0 60');
+    back.setAttribute('stroke','#5ff');
+    back.setAttribute('stroke-width',2);
+    back.setAttribute('fill','none');
+    svg.appendChild(back);
+    const main = document.createElementNS(svgNS,'path');
+    main.setAttribute('d','M60 10 h40 a30 30 0 0 1 0 60 h-40 z');
+    main.setAttribute('fill','rgba(255,255,255,0.03)');
+    main.setAttribute('stroke','#7ff');
+    main.setAttribute('stroke-width',2);
+    svg.appendChild(main);
+  } else if(gate === 'NOT'){
+    const tri = document.createElementNS(svgNS,'polygon');
+    tri.setAttribute('points','60,10 140,40 60,70');
+    tri.setAttribute('fill','rgba(255,255,255,0.03)');
+    tri.setAttribute('stroke','#7ff');
+    tri.setAttribute('stroke-width',2);
+    svg.appendChild(tri);
+    const circ = document.createElementNS(svgNS,'circle');
+    circ.setAttribute('cx','152');
+    circ.setAttribute('cy','40');
+    circ.setAttribute('r','6');
+    circ.setAttribute('fill','#0f0');
+    circ.setAttribute('stroke','#7ff');
+    circ.setAttribute('stroke-width',1.2);
+    svg.appendChild(circ);
+  }
+  const out = document.createElementNS(svgNS,'line'); out.setAttribute('x1',170); out.setAttribute('y1',40); out.setAttribute('x2',210); out.setAttribute('y2',40); out.setAttribute('stroke','#9be'); out.setAttribute('stroke-width',3); svg.appendChild(out);
+  container.appendChild(svg);
+}
+
+/* ---------- Facts, report, slides ---------- */
+function fillFacts(gate){
+  const f = document.getElementById('facts');
+  const facts = {
+    'AND':'Output is 1 only when both inputs are 1. Boolean: A·B',
+    'OR':'Output is 1 when at least one input is 1. Boolean: A + B',
+    'NOT':'Unary inverter. Output is complement of A. Boolean: ¬A',
+    'NAND':'Inverse of AND. Output is 0 only when both inputs are 1. Boolean: ¬(A·B)',
+    'NOR':'Inverse of OR. Output is 1 only when both inputs are 0. Boolean: ¬(A+B)',
+    'XOR':'Output is 1 when inputs differ. Boolean: A ⊕ B',
+    'XNOR':'Inverse of XOR. Output is 1 when inputs are equal. Boolean: ¬(A ⊕ B)'
+  };
+  f.innerText = facts[gate] || '';
+}
+
+function injectReport(){
+  const r = `# Project Report - Logic Gate Simulator\n\n**Title:** Logic Gate Simulator (DPCO)\n**Authors:** Karthikkumar R, Lakshmanan M, Jayagandhan N\n**Objectives:** Build an interactive simulator demonstrating basic logic gates, truth tables, and explanations.\n\n**Files:** index.html (simulator), report.md (this file), slides.html (simple slides).\n\n**Summary:** The app simulates AND, OR, NOT, NAND, NOR, XOR and XNOR. It visualizes gate behavior, shows truth tables, and includes explanations for viva.\n\n**How to demo:** Open index.html, choose a gate, toggle inputs and show output LED and truth table. Use Download Project to get a ZIP with files for submission.`;
+  document.getElementById('miniReport').innerText = r;
+}
+
+/* ---------- Auto-run, reset, explain ---------- */
+let autorunInterval=null;
+function autoRun(){
+  const gate = document.getElementById('gateSelect').value;
+  let step=0;
+  const Ael = document.getElementById('A');
+  const Bel = document.getElementById('B');
+  if(autorunInterval){ clearInterval(autorunInterval); autorunInterval=null; return; }
+  autorunInterval = setInterval(()=>{
+    const a = step%2;
+    const b = Math.floor(step/2)%2;
+    Ael.checked = !!a;
+    Bel.checked = !!b;
+    calculate();
+    step++;
+    if(step>3){ clearInterval(autorunInterval); autorunInterval=null; document.getElementById('autorunBtn').innerText='Auto-run sequence'; }
+  },700);
+  document.getElementById('autorunBtn').innerText = 'Stop';
+}
+function resetAll(){ document.getElementById('A').checked=false; document.getElementById('B').checked=false; calculate(); }
+
+function explainGate(){
+  const gate = document.getElementById('gateSelect').value; const ex = document.getElementById('gateExplain');
+  const long = {
+    'AND':'AND gate outputs 1 when both inputs are 1. Implementation uses an AND operator. Useful in enable logic.',
+    'OR':'OR outputs 1 when at least one input is 1. Used in choice circuits.',
+    'NOT':'NOT inverts input. Useful as logic inverter and part of other gates.',
+    'NAND':'NAND is universal; any logic function can be built with NANDs alone.',
+    'NOR':'NOR is also universal and is the inverse of OR.',
+    'XOR':'XOR is 1 when inputs differ; used in adders and parity circuits.',
+    'XNOR':'XNOR is 1 when inputs are equal; used in equality checks.'
+  };
+  ex.innerText = long[gate] || '';
+}
+
+/* ---------- Theme & ZIP ---------- */
+function applyTheme(){
+  const t = document.getElementById('theme').value; const card = document.getElementById('appCard');
+  if(t==='Light'){ document.body.style.background='linear-gradient(180deg,#f7fafc,#e6eef8)'; document.body.style.color='#012'; card.style.boxShadow='0 10px 40px rgba(2,6,23,0.06)'; }
+  else { document.body.style.background='linear-gradient(180deg,#071021,#0c0f1a)'; document.body.style.color='#fff'; card.style.boxShadow='0 10px 40px rgba(0,255,200,0.06)'; }
+}
+
+function downloadZip(){
+  // load JSZip from CDN on demand
+  if(!window.JSZip){
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+    s.onload=downloadZip;
+    s.onerror = ()=>alert('Failed to load ZIP library. Check internet connection.');
+    document.head.appendChild(s); 
+    return;
+  }
+  const zip = new JSZip();
+  const indexHtml = `<!doctype html><meta charset='utf-8'><title>Logic Gate Simulator (static)</title><style>body{font-family:sans-serif;background:#071021;color:#fff;padding:22px}</style><h1>Logic Gate Simulator (static export)</h1><p>Open the full simulator in a browser for the interactive demo.</p>`;
+  zip.file('index.html', indexHtml);
+  zip.file('report.md', document.getElementById('miniReport').innerText);
+  zip.file('slides.html', `<!doctype html><meta charset='utf-8'><title>Slides</title><h1>Logic Gate Simulator Slides</h1><ol><li>Title</li><li>Theory</li><li>Truth tables</li></ol>`);
+  zip.generateAsync({type:'blob'}).then(function(content){
+    const a=document.createElement('a'); a.href=URL.createObjectURL(content); a.download='logic_gate_project.zip'; document.body.appendChild(a); a.click(); a.remove();
+  });
+}
+
+/* ---------- Splash control ---------- */
+function openSimulator(){
+  // hide splash, show app, allow scrolling
+  const splash = document.getElementById('splash');
+  if(splash) splash.style.display = 'none';
+  document.getElementById('appRoot').style.display = 'block';
+  document.body.style.overflow = 'auto'; // allow page scroll
+  // focus first control
+  const sel = document.getElementById('gateSelect'); if(sel) sel.focus();
+}
+
+/* ---------- DOM ready initialisation ---------- */
+document.addEventListener('DOMContentLoaded', function(){
+  // wire buttons to functions
+  document.getElementById('openBtn').addEventListener('click', openSimulator);
+  document.getElementById('autorunBtn').addEventListener('click', autoRun);
+  document.getElementById('resetBtn').addEventListener('click', resetAll);
+  document.getElementById('explainBtn').addEventListener('click', explainGate);
+  document.getElementById('downloadBtn').addEventListener('click', downloadZip);
+  // also wire input toggles to calculate
+  document.getElementById('A').addEventListener('change', calculate);
+  document.getElementById('B').addEventListener('change', calculate);
+  // initial content
+  onGateChange();
+  injectReport();
+  // ensure app is visible behind splash so user can tab into it if needed
+  document.getElementById('appRoot').style.display = 'block';
+  // but keep body scrolling locked until splash closed
+  document.body.style.overflow = 'hidden';
+  // hide app visually while splash is active (so on small screens it doesn't appear hidden)
+  // we will not remove it; openSimulator will restore proper state
+});
+</script>
+</body>
+</html>
